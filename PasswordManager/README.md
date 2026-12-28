@@ -1,6 +1,6 @@
 # PasswordManager (Java Swing)
 
-Applicazione desktop Java per la gestione di credenziali (username, sito, password) con interfaccia grafica Swing e persistenza su file di testo locale.
+Applicazione desktop Java per la gestione di credenziali (username, sito, password) con interfaccia grafica Swing e archivio locale cifrato.
 
 ## Obiettivo del progetto
 
@@ -10,13 +10,14 @@ Il progetto permette di:
 - cercare tutte le credenziali associate a uno username
 - eliminare una credenziale specifica tramite coppia username + sito
 
-I dati vengono salvati nel file locale `passwords.txt`.
+I dati vengono salvati nel file locale `passwords.enc`, cifrato con AES-GCM. Il file non va versionato.
 
 ## Tecnologie
 
 - Java (JDK 21 consigliato)
 - Swing/AWT per la GUI
-- File I/O (`BufferedReader`, `BufferedWriter`, `FileWriter`, `FileReader`)
+- Crittografia standard Java (AES-GCM e PBKDF2-HMAC-SHA-256)
+- File I/O
 
 ## Struttura del progetto
 
@@ -24,32 +25,22 @@ I dati vengono salvati nel file locale `passwords.txt`.
 - `MainManagerGUI.java`: schermata menu iniziale con controllo password e opzione "Ricordami"
 - `PasswordManagerGUI.java`: schermata di inserimento nuove credenziali
 - `OttieniDatiGUI.java`: schermata di ricerca/eliminazione credenziali
-- `PasswordService.java`: logica di caricamento, ricerca ed eliminazione dati
-- `FileManager.java`: salvataggio delle credenziali su file
+- `PasswordService.java`: cifratura, caricamento, ricerca e salvataggio
 - `PasswordEntry.java`: modello dati (username, website, password)
-- `passwords.txt`: archivio persistente dei dati
+- `passwords.enc`: archivio cifrato locale, escluso da Git
 - `Appunti.txt`: note funzionali di progetto
 
 ## Accesso all'applicazione
 
 All'avvio viene mostrata la schermata principale con:
-- campo password (`JPasswordField`)
+- campo passphrase master (`JPasswordField`)
 - pulsante `Sezione Aggiunta`
 - pulsante `Ottieni Dati`
-- checkbox `Ricordami`
 
 Comportamento:
-- Password corretta: apre la sezione richiesta.
-- Campo vuoto: mostra il messaggio `Inserire la password`.
-- Password errata: mostra il messaggio `Password errata, riprovare`.
-- Checkbox `Ricordami` attiva: salva localmente la password nelle Java Preferences (`java.util.prefs.Preferences`) e la precompila al riavvio.
-- Checkbox non attiva: rimuove l'eventuale password salvata.
-
-Password attuale impostata nel codice:
-
-```text
-[removed]
-```
+- Al primo avvio, inserisci una nuova passphrase di almeno 12 caratteri per creare l'archivio.
+- Negli avvii successivi, la passphrase sblocca l'archivio; una passphrase errata o un archivio alterato non vengono sovrascritti.
+- La passphrase non viene salvata nelle preferenze o nel codice.
 
 ## Regole funzionali (da specifica/Appunti)
 
@@ -65,18 +56,11 @@ Password attuale impostata nel codice:
 ### Ricerca credenziali
 - La ricerca per username mostra tutti i record associati a quello username (piu siti/password possibili).
 
-## Formato del file `passwords.txt`
+## Protezione dei dati
 
-Ogni record e scritto cosi:
+L'archivio usa AES-GCM con chiave derivata dalla passphrase tramite PBKDF2-HMAC-SHA-256. Le nuove versioni migrano automaticamente un eventuale `passwords.txt` locale nel vault cifrato e lo rimuovono dopo la migrazione riuscita. Il vecchio file non e incluso nel repository.
 
-```text
-Username: <valore>
-Website: <valore>
-Password: <valore>
-
-```
-
-Il parser in `PasswordService.loadFromFile()` ricostruisce la lista leggendo questo formato riga per riga.
+La passphrase non e recuperabile: conserva una copia sicura e usa una passphrase robusta. L'archivio cifrato resta un file locale; proteggi anche il dispositivo e i backup.
 
 ## Come avviare il progetto
 
@@ -89,19 +73,4 @@ java Main
 
 Su Windows PowerShell i comandi sono gli stessi.
 
-## Note importanti
-
-- La password di accesso alla GUI e hardcoded nel codice (`MainManagerGUI`) e viene usata solo come gate applicativo locale.
-- Se si attiva `Ricordami`, la password viene salvata in chiaro nelle Java Preferences dell'utente.
-- I dati sono in chiaro in `passwords.txt` (nessuna cifratura).
-- Il progetto e didattico: non adatto a uso produzione o gestione password reali.
-- Se `passwords.txt` non esiste, viene creato automaticamente al primo salvataggio.
-
-## Possibili miglioramenti futuri
-
-- cifratura delle password a riposo
-- gestione sicura della password di accesso (hash/secret esterno, niente hardcode)
-- validazioni piu forti lato GUI
-- scroll nei risultati ricerca quando i record sono molti
-- test automatici per `PasswordService`
-- refactor con pattern MVC per separare meglio GUI e logica
+Il progetto e didattico e non e stato sottoposto a un audit indipendente; non usarlo come sostituto di un password manager verificato per credenziali critiche.

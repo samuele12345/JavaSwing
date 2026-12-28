@@ -1,112 +1,84 @@
 import java.io.IOException;
-import java.util.prefs.Preferences;
-import javax.swing.*;
+import java.security.GeneralSecurityException;
+import java.util.Arrays;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPasswordField;
 
 public class MainManagerGUI {
     private final JFrame frame;
-    private final Preferences prefs = Preferences.userNodeForPackage(MainManagerGUI.class);
-    private static final String KEY_SAVED_PASSWORD = "saved_password";
-    @SuppressWarnings("unused")
     private PasswordManagerGUI passwordManagerGUI;
     private OttieniDatiGUI ottieniDatiGUI;
-    private String passAccessoProva = null;
 
-    public MainManagerGUI() throws IOException{
-        frame = new JFrame("Main");
-        // Imposta la chiusura completa dell'app quando premi la X della finestra.
+    public MainManagerGUI() {
+        frame = new JFrame("Password Manager");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        // Imposta la dimensione iniziale della finestra: larghezza 500, altezza 300.
-        frame.setSize(400, 400);
-        // Blocca il ridimensionamento da parte dell'utente.
+        frame.setSize(400, 220);
         frame.setResizable(false);
-        // Centra la finestra sullo schermo (null = centro del monitor).
         frame.setLocationRelativeTo(null);
-        // Rende la finestra visibile all'utente.
-        frame.setVisible(true);
-
         frame.setLayout(null);
-
-        /*
-            JPanel panel = new JPanel();
-            panel.setLayout(new FlowLayout());
-        */
-        
 
         JButton butAggiungi = new JButton("Sezione Aggiunta");
         butAggiungi.setBounds(40, 10, 150, 25);
         JButton buttonOttieni = new JButton("Ottieni Dati");
         buttonOttieni.setBounds(200, 10, 150, 25);
 
-        JLabel passLabel = new JLabel("Password:");
-        passLabel.setBounds(40, 40, 90, 25);
-        JPasswordField passField = new JPasswordField(1);
-        passField.setBounds(140, 40, 150, 25);
+        JLabel passLabel = new JLabel("Passphrase master:");
+        passLabel.setBounds(40, 45, 130, 25);
+        JPasswordField passField = new JPasswordField();
+        passField.setBounds(175, 45, 175, 25);
 
-        JLabel labelMessaggio = new JLabel("");
-        labelMessaggio.setBounds(40, 100, 180, 25);
-
-        JCheckBox cb = new JCheckBox("Ricordami");
-        cb.setBounds(40, 70, 100, 25);
-
-        // Se presente, precompila la password salvata e attiva la checkbox.
-        String savedPassword = prefs.get(KEY_SAVED_PASSWORD, "");
-        if(!savedPassword.isEmpty()){
-            passField.setText(savedPassword);
-            cb.setSelected(true);
-        }
-
+        JLabel hint = new JLabel("Primo avvio: scegli una passphrase di almeno 12 caratteri.");
+        hint.setBounds(40, 78, 330, 25);
+        JLabel message = new JLabel("");
+        message.setBounds(40, 115, 330, 25);
 
         frame.add(butAggiungi);
         frame.add(buttonOttieni);
         frame.add(passLabel);
         frame.add(passField);
-        frame.add(labelMessaggio);
-        frame.add(cb);
+        frame.add(hint);
+        frame.add(message);
+        frame.setVisible(true);
 
         butAggiungi.addActionListener(e -> {
-            String enteredPassword = String.valueOf(passField.getPassword());
-            if(enteredPassword.equals(passAccessoProva)){
-                updateRememberedPassword(cb, enteredPassword);
-                // Chiude la finestra corrente e apre la schermata di inserimento password.
+            PasswordService vault = unlockVault(passField, message);
+            if (vault != null) {
                 frame.dispose();
-                try {
-                    passwordManagerGUI = new PasswordManagerGUI();
-                } catch (IOException ex) {
-                    throw new RuntimeException("Errore durante l'avvio della GUI", ex);
-                }
-            }else if(enteredPassword.equals("")){
-                labelMessaggio.setText("Inserire la password");
-            }else{
-                labelMessaggio.setText("Password errata, riprovare");
+                passwordManagerGUI = new PasswordManagerGUI(vault);
             }
-            
         });
 
         buttonOttieni.addActionListener(e -> {
-            String enteredPassword = String.valueOf(passField.getPassword());
-            // Chiude la finestra corrente e apre la schermata di inserimento password.
-            if(enteredPassword.equals(passAccessoProva)){
-                updateRememberedPassword(cb, enteredPassword);
+            PasswordService vault = unlockVault(passField, message);
+            if (vault != null) {
                 frame.dispose();
-                try {
-                    ottieniDatiGUI = new OttieniDatiGUI();
-                } catch (IOException ex) {
-                    throw new RuntimeException("Errore durante l'avvio della GUI", ex);
-                }
-            }else if(enteredPassword.equals("")){
-                labelMessaggio.setText("Inserire la password");
-            }else{
-                labelMessaggio.setText("Password errata, riprovare");
+                ottieniDatiGUI = new OttieniDatiGUI(vault);
             }
         });
-
     }
 
-    private void updateRememberedPassword(JCheckBox rememberCheck, String password){
-        if(rememberCheck.isSelected()){
-            prefs.put(KEY_SAVED_PASSWORD, password);
-        }else{
-            prefs.remove(KEY_SAVED_PASSWORD);
+    private PasswordService unlockVault(JPasswordField passwordField, JLabel message) {
+        char[] masterPassword = passwordField.getPassword();
+        passwordField.setText("");
+        try {
+            if (masterPassword.length < 12) {
+                message.setText("La passphrase deve contenere almeno 12 caratteri.");
+                return null;
+            }
+            return new PasswordService(masterPassword);
+        } catch (GeneralSecurityException e) {
+            message.setText("Passphrase errata o archivio non valido.");
+            return null;
+        } catch (IOException e) {
+            message.setText("Impossibile leggere o salvare l'archivio.");
+            return null;
+        } catch (IllegalArgumentException e) {
+            message.setText(e.getMessage());
+            return null;
+        } finally {
+            Arrays.fill(masterPassword, '\0');
         }
     }
 }

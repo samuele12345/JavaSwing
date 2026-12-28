@@ -1,0 +1,3 @@
+*.class
+PasswordManager/passwords.enc
+PasswordManager/passwords.txt

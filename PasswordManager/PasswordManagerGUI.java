@@ -1,16 +1,16 @@
 import java.io.IOException;
+import java.util.Arrays;
 import javax.swing.*;
 
 public class PasswordManagerGUI{
     private final JFrame frame;
-    public FileManager fileMan;
     public PasswordEntry passEn;
-    public PasswordService passServ;
+    public final PasswordService passServ;
     @SuppressWarnings("unused")
     private MainManagerGUI mainManagerGUI;
 
-    public PasswordManagerGUI() throws IOException{
-        fileMan = new FileManager();
+    public PasswordManagerGUI(PasswordService passServ){
+        this.passServ = passServ;
         frame = new JFrame("Registration");
         // Imposta la chiusura completa dell'app quando premi la X della finestra.
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -78,11 +78,9 @@ public class PasswordManagerGUI{
             boolean usSito = true;
             String username = textUser.getText().trim();
             String website = textSite.getText().trim();
-            char[] passChars = passField.getPassword(); // leggi come char array
-            String password = new String(passChars).trim(); // converte in String
-            passServ = new PasswordService();
-            int i=0;
-            
+            char[] passChars = passField.getPassword();
+            String password = new String(passChars).trim();
+            Arrays.fill(passChars, '\0');
 
             if(username.equals("") || website.equals("") || password.equals("")){
                 campiVuoti = false;
@@ -90,10 +88,9 @@ public class PasswordManagerGUI{
                 result2.setText("");
             }
 
-            while(i < passServ.credList.size()){
-
-                if(username.equals(passServ.credList.get(i).username) && website.equals(passServ.credList.get(i).website)){
-                    if(password.equals(passServ.credList.get(i).password)){
+            for (PasswordEntry entry : passServ.searchData(username)) {
+                if (website.equals(entry.website)) {
+                    if (password.equals(entry.password)) {
                         campiDuplicati = false;
                         result.setText("Campi già salvati");
                         result2.setText("");
@@ -104,18 +101,14 @@ public class PasswordManagerGUI{
                     result2.setText("Elimini user in Ottieni per aggiornare");
                     break;
                 }
-
-                i++;
             }
 
             if(campiVuoti && campiDuplicati && usSito){
                 passEn = new PasswordEntry(username, website, password);
-                // Salva su file
                 try {
-                    fileMan.saveOnFile(passEn);
+                    passServ.addPassword(passEn.username, passEn.website, passEn.password);
                 } catch (IOException ex) {
-                    ex.printStackTrace();
-                    System.out.println("Fallimento nel salvataggio, riprovare");
+                    result.setText("Errore durante il salvataggio");
                     res = false;
                 }
             }
@@ -134,11 +127,7 @@ public class PasswordManagerGUI{
 
         buttIndietro.addActionListener(e ->{
             frame.dispose();
-            try {
-                mainManagerGUI = new MainManagerGUI();
-            } catch (IOException ex) {
-                throw new RuntimeException("Errore durante l'avvio della GUI", ex);
-            }
+            mainManagerGUI = new MainManagerGUI();
         });
 
     }

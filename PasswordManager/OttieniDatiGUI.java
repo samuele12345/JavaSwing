@@ -8,9 +8,8 @@ import javax.swing.JTextField;
 public class OttieniDatiGUI {
     private final JFrame frame;
     private final ArrayList<JLabel> resultLabels;
-    public FileManager fileMan;
     public PasswordEntry passEn;
-    public PasswordService passServ;
+    public final PasswordService passServ;
     @SuppressWarnings("unused")
     private MainManagerGUI mainManagerGUI;
 
@@ -21,8 +20,8 @@ public class OttieniDatiGUI {
         resultLabels.clear();
     }
 
-    public OttieniDatiGUI() throws IOException{
-        fileMan = new FileManager();
+    public OttieniDatiGUI(PasswordService passServ){
+        this.passServ = passServ;
         frame = new JFrame("Search");
         // Imposta la chiusura completa dell'app quando premi la X della finestra.
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -35,8 +34,6 @@ public class OttieniDatiGUI {
         // Disattiva i layout manager per posizionare componenti manualmente
         frame.setLayout(null);
         resultLabels = new ArrayList<>();
-
-        passServ = new PasswordService();
 
         //JPanel panel = new JPanel(); // pannello a cui impostare un particolare layout 
         //panel.setLayout(new GridLayout(2,2)); per layout grid, poca personalizzazione
@@ -137,7 +134,12 @@ public class OttieniDatiGUI {
             }
 
             String ris;
-            ris = passServ.deleteFromFile(nUtente, nSito);
+            try {
+                ris = passServ.deleteFromFile(nUtente, nSito);
+            } catch (IOException ioException) {
+                site.setText("Errore durante l'eliminazione");
+                return;
+            }
 
             if(ris.equals("Dati non trovati") && campiVuoti){
                 site.setText(ris);
@@ -156,11 +158,7 @@ public class OttieniDatiGUI {
 
         buttIndietro.addActionListener(e ->{
             frame.dispose();
-            try {
-                mainManagerGUI = new MainManagerGUI();
-            } catch (IOException ex) {
-                throw new RuntimeException("Errore durante l'avvio della GUI", ex);
-            }
+            mainManagerGUI = new MainManagerGUI();
         });
     }
 }
